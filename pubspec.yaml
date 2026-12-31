@@ -50,8 +50,6 @@ dependencies:
   internet_connection_checker_plus: ^2.9.1+2
   connectivity_plus: ^7.0.0
   google_api_headers: ^4.6.2
-  google_places_flutter:
-    path: plugin/Google-AutoComplete-TextField-Flutter-master
   google_maps_flutter: ^2.14.0
   geocoding: ^4.0.0
   geolocator: ^14.0.1
