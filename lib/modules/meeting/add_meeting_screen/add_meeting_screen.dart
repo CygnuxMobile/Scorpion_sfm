@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:google_places_flutter/google_places_flutter.dart';
-import 'package:google_places_flutter/model/prediction.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:multi_dropdown/multi_dropdown.dart';
@@ -21,6 +19,7 @@ import '../../lead/lead_screen/lead_screen.dart';
 import '../../my_call/add_my_call_screen/call_module_response_model.dart';
 import '../../widget/TextField.dart';
 import '../../widget/dropdown.dart';
+import '../../widget/geo_location_picker.dart';
 import '../../widget/loader.dart';
 import '../../widget/toast_message.dart';
 import '../meeting_screen/meeting_response_model.dart';
@@ -719,71 +718,77 @@ class AddMeetingScreenState extends State<AddMeetingScreen> {
                       );
                     }),
                   ),
-                  Column(
+                  // Wrapped in a FormField so the required error is drawn below the
+                  // bordered box (like the other fields) instead of inside it.
+                  FormField<String>(
+                    validator: (_) {
+                      if (addMeetingController.meetingLocationController.value.text.trim().isEmpty) {
+                        return 'Geo Location is required!';
+                      }
+                      return null;
+                    },
+                    builder: (geoField) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      GooglePlaceAutoCompleteTextField(
-                        textEditingController: addMeetingController.meetingLocationController.value,
-                        enabled: true,
-                        googleAPIKey: "AIzaSyAMPBtu5A1HbgJuxwzj-y6mcqCIj0vf5cA",
-                        focusNode: FocusNode(canRequestFocus: true),
-                        inputDecoration: InputDecoration(
-                          hintText: 'Search Geo Location',
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                          border: InputBorder.none,
-                        ),
-                        boxDecoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.grey),
-                          color: AppColors.whiteColor,
-                        ),
-                        debounceTime: 800,
-                        countries: ['in'],
-                        isLatLngRequired: true,
-                        getPlaceDetailWithLatLng: (Prediction prediction) {
-                          if (prediction.lat == null || prediction.lng == null) {
-                            debugPrint("❌ Error: No lat/lng found for ${prediction.description}");
-                          } else {
-                            debugPrint("✅ Place Selected: ${prediction.description}");
-                            debugPrint("📍 Lat: ${prediction.lat}, Lng: ${prediction.lng}");
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: addMeetingController.meetingLocationController.value,
+                        builder: (context, location, _) {
+                          final hasLocation = location.text.trim().isNotEmpty;
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () async {
+                              FocusScope.of(context).unfocus();
+                              final picked = await showGeoLocationPicker(
+                                context,
+                                googleApiKey: "AIzaSyAMPBtu5A1HbgJuxwzj-y6mcqCIj0vf5cA",
+                              );
+                              if (picked == null) return;
 
-                            addMeetingController.latitude.value = double.parse(prediction.lat!);
-                            addMeetingController.longitude.value = double.parse(prediction.lng!);
-                          }
-                        },
+                              addMeetingController.meetingLocationController.value.text = picked.address;
+                              addMeetingController.latitude.value = picked.latitude;
+                              addMeetingController.longitude.value = picked.longitude;
 
-                        itemClick: (Prediction prediction) {
-                          addMeetingController.meetingLocationController.value.text = prediction.description!;
-                          addMeetingController.meetingLocationController.value.selection = TextSelection.fromPosition(
-                            TextPosition(offset: prediction.description!.length),
-                          );
-
-                          debugPrint("🔹 Item clicked: ${prediction.description}");
-                        },
-
-                        itemBuilder: (context, index, Prediction prediction) {
-                          return Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: const BoxDecoration(
-                              border: Border(bottom: BorderSide(color: AppColors.boderColor)),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.location_on, color: Colors.grey.shade600),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(prediction.description ?? "N/A", style: const TextStyle(fontSize: 14, color: Colors.black)),
-                                ),
-                              ],
+                              // Clear the "required" error once a place is picked.
+                              if (geoField.mounted && geoField.hasError) geoField.validate();
+                            },
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: geoField.hasError ? Colors.red : Colors.grey),
+                                color: AppColors.whiteColor,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      hasLocation ? location.text : 'Search Geo Location*',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: hasLocation
+                                          ? AppTextStyle.regular.copyWith(fontSize: 16, color: AppColors.black)
+                                          : AppTextStyle.regular.copyWith(fontSize: 14, color: AppColors.grey),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Icon(Icons.search, color: Colors.grey.shade600),
+                                ],
+                              ),
                             ),
                           );
                         },
-                        seperatedBuilder: const Divider(height: 1, color: AppColors.boderColor),
-                        isCrossBtnShown: true,
-                        containerHorizontalPadding: 10,
-                        placeType: null,
                       ),
+                      if (geoField.hasError)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 16, top: 6),
+                          child: Text(
+                            geoField.errorText!,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                          ),
+                        ),
                     ],
+                  ),
                   ),
 
                   const SizedBox(height: 16),
